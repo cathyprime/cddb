@@ -1,0 +1,7 @@
+.{
+    .name = .music_base,
+    .version = "0.0.1",
+    .minimum_zig_version = "0.16.0",
+    .paths = .{""},
+    .fingerprint = 0x9485fafaffe590bb,
+}

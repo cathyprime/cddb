@@ -1,13 +1,17 @@
 .{
-    .name = .music_base,
+    .name = .mb,
     .version = "0.0.1",
     .dependencies = .{
         .libpq = .{
             .url = "git+https://github.com/allyourcodebase/libpq#925fa037a81952343b255f88f795257a8006f27d",
             .hash = "libpq-5.18.4-QME6ad0UAQBVEzKd7H4tswrfCnTZB_1Kjw09tXeUKQK1",
         },
+        .httpz = .{
+            .url = "git+https://github.com/karlseguin/http.zig#9b14af98fde5e98abb9a8376fe02b42003e835bf",
+            .hash = "httpz-0.0.0-PNVzrMgTCQDhzfBLRRebTx9LU056Ph2erdN9-42rFbhj",
+        },
     },
     .minimum_zig_version = "0.16.0",
     .paths = .{""},
-    .fingerprint = 0x9485fafaffe590bb,
+    .fingerprint = 0x32360761bfcf7eb8,
 }

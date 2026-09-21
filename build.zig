@@ -12,6 +12,11 @@ pub fn build(b: *std.Build) void {
         .ssl = .OpenSSL,
     });
 
+    const httpz = b.dependency("httpz", .{
+        .target = target,
+        .optimize = optimize
+    });
+
     const exe = b.addExecutable(.{
         .name = "mb",
         .root_module = b.createModule(.{
@@ -20,7 +25,8 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/main.zig"),
             .strip = optimize != .Debug,
             .imports = &.{
-                .{ .name = "libpq", .module = pq.module("libpq") }
+                .{ .name = "libpq", .module = pq.module("libpq") },
+                .{ .name = "httpz", .module = httpz.module("httpz") }
             }
         })
     });

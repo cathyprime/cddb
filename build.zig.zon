@@ -10,6 +10,10 @@
             .url = "git+https://github.com/karlseguin/http.zig#9b14af98fde5e98abb9a8376fe02b42003e835bf",
             .hash = "httpz-0.0.0-PNVzrMgTCQDhzfBLRRebTx9LU056Ph2erdN9-42rFbhj",
         },
+        .zenv = .{
+            .url = "git+https://git.cathy64.cc/cathy64_t/zenv.git?ref=1.0.0#255f31a617b3fa3f1ba0f4fd68c0c73f86c05ef0",
+            .hash = "zenv-1.0.0-wgvUP6sSAADtUW_2wpOxPHT_jcEzSg8vmtGABfU29__i",
+        },
     },
     .minimum_zig_version = "0.16.0",
     .paths = .{""},

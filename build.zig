@@ -6,6 +6,11 @@ pub fn build(b: *std.Build) void {
         .preferred_optimize_mode = .ReleaseFast
     });
 
+    const zenv = b.dependency("zenv", .{
+        .target = target,
+        .optimize = optimize,
+    });
+
     const pq = b.dependency("libpq", .{
         .target = target,
         .optimize = optimize,
@@ -18,7 +23,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const exe = b.addExecutable(.{
-        .name = "mb",
+        .name = "cddb",
         .root_module = b.createModule(.{
             .target = target,
             .optimize = optimize,
@@ -26,7 +31,8 @@ pub fn build(b: *std.Build) void {
             .strip = optimize != .Debug,
             .imports = &.{
                 .{ .name = "libpq", .module = pq.module("libpq") },
-                .{ .name = "httpz", .module = httpz.module("httpz") }
+                .{ .name = "httpz", .module = httpz.module("httpz") },
+                .{ .name = "zenv",  .module = zenv.module("zenv") }
             }
         })
     });

@@ -1,5 +1,5 @@
 .{
-    .name = .mb,
+    .name = .cddb,
     .version = "0.0.1",
     .dependencies = .{
         .libpq = .{
@@ -11,11 +11,11 @@
             .hash = "httpz-0.0.0-PNVzrMgTCQDhzfBLRRebTx9LU056Ph2erdN9-42rFbhj",
         },
         .zenv = .{
-            .url = "git+https://git.cathy64.cc/cathy64_t/zenv.git?ref=1.0.0#255f31a617b3fa3f1ba0f4fd68c0c73f86c05ef0",
-            .hash = "zenv-1.0.0-wgvUP6sSAADtUW_2wpOxPHT_jcEzSg8vmtGABfU29__i",
+            .url = "git+https://git.cathy64.cc/cathy64_t/zenv.git?ref=1.0.4#f5d12e3d28a9124288a8cc1cef4c508b7d6f409f",
+            .hash = "zenv-1.0.2-wgvUPy4VAAAOdmkc72nHBw0Jy3AcdlC2ihTHTlIVOx7f",
         },
     },
     .minimum_zig_version = "0.16.0",
     .paths = .{""},
-    .fingerprint = 0x32360761bfcf7eb8,
+    .fingerprint = 0xe5244ada8fe9cb13,
 }

@@ -11,8 +11,8 @@
             .hash = "httpz-0.0.0-PNVzrMgTCQDhzfBLRRebTx9LU056Ph2erdN9-42rFbhj",
         },
         .zenv = .{
-            .url = "git+https://git.cathy64.cc/cathy64_t/zenv.git?ref=1.0.4#f5d12e3d28a9124288a8cc1cef4c508b7d6f409f",
-            .hash = "zenv-1.0.2-wgvUPy4VAAAOdmkc72nHBw0Jy3AcdlC2ihTHTlIVOx7f",
+            .url = "git+https://git.cathy64.cc/cathy64_t/zenv.git?ref=1.0.4#eec2d668e3113a83f7c10279f084f1dda13980a3",
+            .hash = "zenv-1.0.4-wgvUPy4VAABtYntB2vDSpkz50RsFQ2PUi1H_Nh-i1q7W",
         },
     },
     .minimum_zig_version = "0.16.0",

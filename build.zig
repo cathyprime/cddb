@@ -6,22 +6,6 @@ pub fn build(b: *std.Build) void {
         .preferred_optimize_mode = .ReleaseFast
     });
 
-    const zenv = b.dependency("zenv", .{
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const pq = b.dependency("libpq", .{
-        .target = target,
-        .optimize = optimize,
-        .ssl = .OpenSSL,
-    });
-
-    const httpz = b.dependency("httpz", .{
-        .target = target,
-        .optimize = optimize
-    });
-
     const exe = b.addExecutable(.{
         .name = "cddb",
         .root_module = b.createModule(.{
@@ -30,9 +14,18 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/main.zig"),
             .strip = optimize != .Debug,
             .imports = &.{
-                .{ .name = "libpq", .module = pq.module("libpq") },
-                .{ .name = "httpz", .module = httpz.module("httpz") },
-                .{ .name = "zenv",  .module = zenv.module("zenv") }
+                .{
+                    .name = "pg",
+                    .module = b.dependency("pg", .{}).module("pg")
+                },
+                .{
+                    .name = "httpz",
+                    .module = b.dependency("httpz", .{}).module("httpz")
+                },
+                .{
+                    .name = "zenv",
+                    .module = b.dependency("zenv", .{}).module("zenv")
+                }
             }
         })
     });

@@ -2,10 +2,6 @@
     .name = .cddb,
     .version = "0.0.1",
     .dependencies = .{
-        .libpq = .{
-            .url = "git+https://github.com/allyourcodebase/libpq#925fa037a81952343b255f88f795257a8006f27d",
-            .hash = "libpq-5.18.4-QME6ad0UAQBVEzKd7H4tswrfCnTZB_1Kjw09tXeUKQK1",
-        },
         .httpz = .{
             .url = "git+https://github.com/karlseguin/http.zig#9b14af98fde5e98abb9a8376fe02b42003e835bf",
             .hash = "httpz-0.0.0-PNVzrMgTCQDhzfBLRRebTx9LU056Ph2erdN9-42rFbhj",
@@ -13,6 +9,10 @@
         .zenv = .{
             .url = "git+https://git.cathy64.cc/cathy64_t/zenv.git?ref=1.0.4#eec2d668e3113a83f7c10279f084f1dda13980a3",
             .hash = "zenv-1.0.4-wgvUPy4VAABtYntB2vDSpkz50RsFQ2PUi1H_Nh-i1q7W",
+        },
+        .pg = .{
+            .url = "git+https://github.com/karlseguin/pg.zig?ref=master#2c7c6cae50a32fa5cc53eabf490a072f41d6f3b0",
+            .hash = "pg-0.0.0-Wp_7gYHeBgAD8sCL-4MUhOs3K14n-Fu4EquuoB-BNVo5",
         },
     },
     .minimum_zig_version = "0.16.0",

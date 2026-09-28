@@ -425,6 +425,7 @@ async function run(action) {
     render();
 }
 
+// TODO: fuzzy search in WASM (own crate; nucleo has no typos and misses uppercase Polish, frizbee has no folding).
 function matches(r, query) {
     return [r.band, r.title, r.media, String(r.year)].some((f) => f.toLowerCase().includes(query));
 }

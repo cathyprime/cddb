@@ -1,19 +1,52 @@
-use axum::{Router, routing::get};
+use axum::{
+    Router,
+    http::header,
+    routing::{MethodRouter, get},
+};
 use sqlx::PgPool;
+
+const INDEX_HTML: &str = include_str!("../web/index.html");
+const STYLE_CSS: &str = include_str!("../web/style.css");
+const SW_JS: &str = include_str!("../web/sw.js");
+const MANIFEST: &str = include_str!("../web/manifest.json");
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database_url = std::env::var("DATABASE_URL")?;
+    let port: u16 = std::env::var("SERVER_PORT")?.parse()?;
     let pool = PgPool::connect(&database_url).await?;
-    sqlx::raw_sql(include_str!("../schema.sql")).execute(&pool).await?;
+    sqlx::raw_sql(include_str!("../schema.sql"))
+        .execute(&pool)
+        .await?;
 
     let app = Router::new()
-        .route("/", get(|| async { "Hello, World!" }))
+        .route("/", embedded("text/html; charset=utf-8", INDEX_HTML))
+        .route("/style.css", embedded("text/css; charset=utf-8", STYLE_CSS))
+        .route("/sw.js", embedded("text/javascript; charset=utf-8", SW_JS))
+        .route(
+            "/manifest.json",
+            embedded("application/manifest+json", MANIFEST),
+        )
         .with_state(pool);
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     println!("listening on http://{}", listener.local_addr()?);
     axum::serve(listener, app).await?;
 
     Ok(())
+}
+
+fn embedded<S>(content_type: &'static str, body: &'static str) -> MethodRouter<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    get(move || async move {
+        (
+            [
+                (header::CONTENT_TYPE, content_type),
+                (header::CACHE_CONTROL, "no-cache"),
+            ],
+            body,
+        )
+    })
 }

@@ -3,7 +3,6 @@
 // Wire format: see src/wire.rs. All integers big-endian.
 const WIRE_VERSION = 1;
 const MAX_STR_LEN = 255;
-const MAX_RESULTS = 20;
 const OP_ADD = 1, OP_SET_LISTENED = 2, OP_DELETE = 3, OP_EDIT = 4;
 
 const utf8Encoder = new TextEncoder();
@@ -433,13 +432,46 @@ function matches(r, query) {
 function render() {
     const query = search.value.trim().toLowerCase();
     const hits = query ? records.filter((r) => matches(r, query)) : records;
-    const parts = [t("matches", { n: hits.length })];
-    if (hits.length > MAX_RESULTS) parts.push(t("showingFirst", { max: MAX_RESULTS }));
+    $("empty").hidden = records.length > 0;
+    if (query) {
+        setStatus(hits.length, hits.length);
+        results.replaceChildren(...hits.map(renderItem));
+    } else {
+        fitToScreen(hits);
+    }
+}
+
+function setStatus(total, shown) {
+    const parts = [t("matches", { n: total })];
+    if (shown < total) parts.push(t("showingFirst", { max: shown }));
     if (pendingCount > 0) parts.push(t("unsynced", { n: pendingCount }));
     if (offline) parts.push(t("offline"));
     status.textContent = parts.join(" · ");
-    $("empty").hidden = records.length > 0;
-    results.replaceChildren(...hits.slice(0, MAX_RESULTS).map(renderItem));
+}
+
+// Items vary in height (long titles wrap), so measure instead of computing a count.
+function fitToScreen(hits) {
+    results.replaceChildren();
+    // Hidden while the form is open: nothing to measure. closeForm() re-renders.
+    if (browse.hidden) return;
+    const bottom = () => document.documentElement.clientHeight
+        - parseFloat(getComputedStyle(document.querySelector("main")).paddingBottom);
+    const overflows = () => results.lastElementChild.getBoundingClientRect().bottom > bottom();
+
+    setStatus(hits.length, hits.length);
+    for (const r of hits) {
+        results.append(renderItem(r));
+        if (results.children.length > 1 && overflows()) {
+            results.lastElementChild.remove();
+            break;
+        }
+    }
+    // The status line sits above the list and may wrap once "showing first" is added.
+    for (;;) {
+        setStatus(hits.length, results.children.length);
+        if (results.children.length <= 1 || !overflows()) break;
+        results.lastElementChild.remove();
+    }
 }
 
 function renderItem(r) {
@@ -489,6 +521,7 @@ function openForm(record) {
 function closeForm() {
     editView.hidden = true;
     browse.hidden = false;
+    render();
     search.focus();
 }
 
@@ -520,6 +553,7 @@ form.addEventListener("submit", (e) => {
 });
 
 search.addEventListener("input", render);
+window.addEventListener("resize", render);
 $("add").addEventListener("click", () => openForm(null));
 $("cancel").addEventListener("click", closeForm);
 $("lang").addEventListener("click", () => {

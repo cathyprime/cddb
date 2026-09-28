@@ -91,8 +91,23 @@ button:active {
 
 #browse {
     display: grid;
+    gap: var(--gap);
+}
+
+/* position: sticky keeps the bar's slot in the flow, so nothing below shifts when it detaches.
+   The negative margins cancel the extra padding, which only exists so the opaque background
+   covers the translucent iOS status bar and a gap under the bar once it's stuck. */
+#bar {
+    --bar-top: calc(env(safe-area-inset-top) + var(--gap));
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: grid;
     grid-template-columns: 1fr auto auto;
     gap: var(--gap);
+    margin: calc(-1 * var(--bar-top)) 0 calc(-1 * var(--gap));
+    padding: var(--bar-top) 0 var(--gap);
+    background: var(--bg);
 }
 
 #lang {

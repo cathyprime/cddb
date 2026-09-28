@@ -3,7 +3,7 @@
   <rect width="24" height="24" fill="#808080"/>
   <!-- Scaled to 85% around the centre so the disc clears iOS's rounded corners. -->
   <g transform="translate(12 12) scale(0.85) translate(-12 -12)"
-     fill="none" stroke="#4c1d95" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+     fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="12" cy="12" r="10"/>
     <path d="M6 12c0-1.7.7-3.2 1.8-4.2"/>
     <circle cx="12" cy="12" r="2"/>

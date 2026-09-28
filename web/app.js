@@ -94,6 +94,7 @@ const STRINGS = {
     en: {
         search: "Search",
         switchLang: "Polski",
+        empty: "Your collection is empty. Tap \u201cAdd\u201d to add your first CD.",
         add: "Add",
         band: "Band",
         title: "Title",
@@ -119,6 +120,7 @@ const STRINGS = {
     pl: {
         search: "Szukaj",
         switchLang: "English",
+        empty: "Kolekcja jest pusta. Naciśnij \u201eDodaj\u201d, aby dodać pierwszą płytę.",
         add: "Dodaj",
         band: "Zespół",
         title: "Tytuł",
@@ -435,6 +437,7 @@ function render() {
     if (pendingCount > 0) parts.push(t("unsynced", { n: pendingCount }));
     if (offline) parts.push(t("offline"));
     status.textContent = parts.join(" · ");
+    $("empty").hidden = records.length > 0;
     results.replaceChildren(...hits.slice(0, MAX_RESULTS).map(renderItem));
 }
 

@@ -129,6 +129,13 @@ html[lang="pl"] .flag-pl {
     font-size: 0.875rem;
 }
 
+#empty {
+    grid-column: 1 / -1;
+    margin: 2rem 0;
+    color: var(--muted);
+    text-align: center;
+}
+
 #results {
     grid-column: 1 / -1;
     display: grid;

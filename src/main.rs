@@ -1,9 +1,13 @@
+mod api;
+mod wire;
+
 use axum::{
     Router,
     http::header,
-    routing::{MethodRouter, get},
+    routing::{MethodRouter, get, post},
 };
 use sqlx::PgPool;
+use tokio::signal::unix::{SignalKind, signal};
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const STYLE_CSS: &str = include_str!("../web/style.css");
@@ -27,11 +31,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/manifest.json",
             embedded("application/manifest+json", MANIFEST),
         )
-        .with_state(pool);
+        .route("/api/cds", get(api::list))
+        .route("/api/sync", post(api::sync))
+        .with_state(pool.clone());
+
+    // Installed before serving so a failure surfaces at startup, not at shutdown.
+    let mut sigterm = signal(SignalKind::terminate())?;
+    let shutdown = async move {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = sigterm.recv() => {}
+        }
+        println!("shutting down");
+    };
 
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     println!("listening on http://{}", listener.local_addr()?);
-    axum::serve(listener, app).await?;
+    // Stops accepting on signal, then waits for in-flight requests to finish.
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown)
+        .await?;
+    pool.close().await;
 
     Ok(())
 }

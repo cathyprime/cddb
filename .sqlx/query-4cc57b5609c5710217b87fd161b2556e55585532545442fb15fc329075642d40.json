@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE cds\n                 SET band_name = $2, cd_title = $3, media = $4,\n                     release_year = $5, has_been_listened_to = $6\n                 WHERE id = $1\n                   AND NOT EXISTS (\n                       SELECT 1 FROM cds other\n                       WHERE other.id <> $1\n                         AND lower(other.band_name) = lower($2)\n                         AND lower(other.cd_title)  = lower($3)\n                         AND lower(other.media)     = lower($4)\n                   )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int2",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4cc57b5609c5710217b87fd161b2556e55585532545442fb15fc329075642d40"
+}

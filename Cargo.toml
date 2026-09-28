@@ -5,8 +5,9 @@ edition = "2024"
 
 [dependencies]
 axum = "0.8.9"
-sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "postgres", "macros"] }
-tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "net"] }
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "postgres", "macros", "uuid"] }
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+uuid = "1.26.1"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

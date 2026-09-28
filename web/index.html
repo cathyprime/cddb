@@ -15,21 +15,38 @@
 <body>
     <main>
         <section id="browse">
-            <input id="search" type="search" placeholder="Search" autocomplete="off">
-            <button id="add" type="button">Add</button>
+            <input id="search" type="search" placeholder="Search" data-i18n-placeholder="search" autocomplete="off">
+            <button id="add" type="button" data-i18n="add">Add</button>
+            <button id="lang" type="button" data-i18n-label="switchLang" title="Polski" aria-label="Polski">
+                <svg class="flag flag-pl" viewBox="0 0 16 10" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                    <rect width="16" height="10" fill="#fff"/>
+                    <rect y="5" width="16" height="5" fill="#dc143c"/>
+                </svg>
+                <svg class="flag flag-en" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                    <clipPath id="uk-s"><path d="M0,0 v30 h60 v-30 z"/></clipPath>
+                    <clipPath id="uk-t"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath>
+                    <g clip-path="url(#uk-s)">
+                        <path d="M0,0 v30 h60 v-30 z" fill="#012169"/>
+                        <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/>
+                        <path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk-t)" stroke="#c8102e" stroke-width="4"/>
+                        <path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/>
+                        <path d="M30,0 v30 M0,15 h60" stroke="#c8102e" stroke-width="6"/>
+                    </g>
+                </svg>
+            </button>
             <p id="status"></p>
             <ul id="results"></ul>
         </section>
 
         <section id="edit" hidden>
             <form id="form">
-                <label>Band <input name="band" required maxlength="255" autocomplete="off"></label>
-                <label>Title <input name="title" required maxlength="255" autocomplete="off"></label>
-                <label>Media <input name="media" required maxlength="255" autocomplete="off"></label>
-                <label>Year <input name="year" type="number" required min="-32768" max="32767" step="1" inputmode="numeric"></label>
-                <label><input name="listened" type="checkbox"> Listened</label>
-                <button type="submit">Save</button>
-                <button id="cancel" type="button">Cancel</button>
+                <label><span data-i18n="band">Band</span> <input name="band" required maxlength="255" autocomplete="off"></label>
+                <label><span data-i18n="title">Title</span> <input name="title" required maxlength="255" autocomplete="off"></label>
+                <label><span data-i18n="media">Media</span> <input name="media" required maxlength="255" autocomplete="off"></label>
+                <label><span data-i18n="year">Year</span> <input name="year" type="number" required min="-32768" max="32767" step="1" inputmode="numeric"></label>
+                <label><input name="listened" type="checkbox"> <span data-i18n="listened">Listened</span></label>
+                <button type="submit" data-i18n="save">Save</button>
+                <button id="cancel" type="button" data-i18n="cancel">Cancel</button>
             </form>
         </section>
     </main>

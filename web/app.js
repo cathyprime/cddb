@@ -88,6 +88,105 @@ function decodeList(buffer) {
 }
 
 
+// --- i18n ---
+
+const STRINGS = {
+    en: {
+        search: "Search",
+        switchLang: "Polski",
+        add: "Add",
+        band: "Band",
+        title: "Title",
+        media: "Media",
+        year: "Year",
+        listened: "Listened",
+        listenedShort: "listened",
+        save: "Save",
+        cancel: "Cancel",
+        edit: "Edit",
+        delete: "Delete",
+        offline: "offline",
+        matches: { one: "{n} match", other: "{n} matches" },
+        unsynced: { one: "{n} unsynced change", other: "{n} unsynced changes" },
+        showingFirst: "showing first {max}",
+        confirmDelete: "Delete \u201c{band} \u2013 {title}\u201d?",
+        duplicate: "That album is already in the collection.",
+        required: "{field} is required.",
+        tooLong: "{field} is too long.",
+        yearRange: "Year is out of range.",
+        serverRejected: "Server rejected changes: {msg}",
+    },
+    pl: {
+        search: "Szukaj",
+        switchLang: "English",
+        add: "Dodaj",
+        band: "Zespół",
+        title: "Tytuł",
+        media: "Nośnik",
+        year: "Rok",
+        listened: "Przesłuchane",
+        listenedShort: "przesłuchane",
+        save: "Zapisz",
+        cancel: "Anuluj",
+        edit: "Edytuj",
+        delete: "Usuń",
+        offline: "brak połączenia",
+        matches: { one: "{n} wynik", few: "{n} wyniki", many: "{n} wyników", other: "{n} wyniku" },
+        unsynced: {
+            one: "{n} niezsynchronizowana zmiana",
+            few: "{n} niezsynchronizowane zmiany",
+            many: "{n} niezsynchronizowanych zmian",
+            other: "{n} niezsynchronizowanej zmiany",
+        },
+        showingFirst: "pokazano {max}",
+        confirmDelete: "Usunąć \u201e{band} \u2013 {title}\u201d?",
+        duplicate: "Ten album już jest w kolekcji.",
+        required: "Pole \u201e{field}\u201d jest wymagane.",
+        tooLong: "Pole \u201e{field}\u201d jest za długie.",
+        yearRange: "Rok jest poza zakresem.",
+        serverRejected: "Serwer odrzucił zmiany: {msg}",
+    },
+};
+
+const LANG_KEY = "cddb-lang";
+let LANG, pluralRules, collator;
+
+// Saved choice from the flag button, otherwise Polish regardless of device language.
+function detectLang() {
+    try {
+        const saved = localStorage.getItem(LANG_KEY);
+        if (saved in STRINGS) return saved;
+    } catch {
+        // storage blocked
+    }
+    return "pl";
+}
+
+// Missing keys fall back to English, then to the key itself.
+// Plural entries are keyed by CLDR category (Polish needs one/few/many), selected by params.n.
+function t(key, params = {}) {
+    let s = STRINGS[LANG][key] ?? STRINGS.en[key] ?? key;
+    if (typeof s === "object") s = s[pluralRules.select(params.n)] ?? s.other;
+    return s.replace(/\{(\w+)\}/g, (m, name) => (name in params ? String(params[name]) : m));
+}
+
+// Translates the static markup. Dynamic parts are re-rendered by the caller.
+// <html lang> also drives which flag CSS shows on the switch button.
+function setLang(lang) {
+    LANG = lang;
+    pluralRules = new Intl.PluralRules(lang);
+    collator = new Intl.Collator(lang, { sensitivity: "base" });
+    document.documentElement.lang = lang;
+    for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+    for (const el of document.querySelectorAll("[data-i18n-placeholder]")) el.placeholder = t(el.dataset.i18nPlaceholder);
+    for (const el of document.querySelectorAll("[data-i18n-label]")) {
+        el.title = t(el.dataset.i18nLabel);
+        el.setAttribute("aria-label", el.title);
+    }
+}
+
+setLang(detectLang());
+
 // --- Local model ---
 //
 // IndexedDB "records" holds the last server snapshot with pending ops applied on top;
@@ -98,8 +197,6 @@ let db;
 let records = [];
 let pendingCount = 0;
 let offline = false;
-
-const collator = new Intl.Collator(undefined, { sensitivity: "base" });
 
 // Mirrors the server's ORDER BY so the list doesn't reshuffle after a sync.
 function sortRecords(list) {
@@ -165,19 +262,19 @@ function openDb() {
 // Requests are chained with callbacks, not awaits: older Safari auto-commits across microtasks.
 function transact(stores, mode, fn) {
     return new Promise((resolve, reject) => {
-        const t = db.transaction(stores, mode);
-        const result = fn(t);
-        t.oncomplete = () => resolve(result);
-        t.onerror = t.onabort = () => reject(t.error);
+        const tx = db.transaction(stores, mode);
+        const result = fn(tx);
+        tx.oncomplete = () => resolve(result);
+        tx.onerror = tx.onabort = () => reject(tx.error);
     });
 }
 
 async function loadLocal() {
     const out = {};
-    await transact(["records", "outbox"], "readonly", (t) => {
-        const r = t.objectStore("records").getAll();
+    await transact(["records", "outbox"], "readonly", (tx) => {
+        const r = tx.objectStore("records").getAll();
         r.onsuccess = () => { out.records = r.result; };
-        const c = t.objectStore("outbox").count();
+        const c = tx.objectStore("outbox").count();
         c.onsuccess = () => { out.pending = c.result; };
     });
     records = sortRecords(out.records);
@@ -188,12 +285,12 @@ async function enqueue(op) {
     const next = records.slice();
     const change = applyLocal(next, op);
     if (!change) {
-        if (op.type === "add" || op.type === "edit") throw new Error("That album is already in the collection.");
+        if (op.type === "add" || op.type === "edit") throw new Error(t("duplicate"));
         return;
     }
-    await transact(["records", "outbox"], "readwrite", (t) => {
-        persist(t.objectStore("records"), change);
-        t.objectStore("outbox").add(op);
+    await transact(["records", "outbox"], "readwrite", (tx) => {
+        persist(tx.objectStore("records"), change);
+        tx.objectStore("outbox").add(op);
     });
     records = next;
     pendingCount += 1;
@@ -226,8 +323,8 @@ async function sync() {
 
 async function syncOnce() {
     const out = { ops: [], keys: [] };
-    await transact(["outbox"], "readonly", (t) => {
-        const s = t.objectStore("outbox");
+    await transact(["outbox"], "readonly", (tx) => {
+        const s = tx.objectStore("outbox");
         const v = s.getAll();
         v.onsuccess = () => { out.ops = v.result; };
         const k = s.getAllKeys();
@@ -272,9 +369,9 @@ async function syncOnce() {
 
     if (response.status === 400) {
         // The server rolled the whole batch back and will never accept it; drop it and refetch the truth.
-        alert(`Server rejected changes: ${await response.text()}`);
-        await transact(["outbox"], "readwrite", (t) => {
-            t.objectStore("outbox").delete(IDBKeyRange.upperBound(maxKey));
+        alert(t("serverRejected", { msg: await response.text() }));
+        await transact(["outbox"], "readwrite", (tx) => {
+            tx.objectStore("outbox").delete(IDBKeyRange.upperBound(maxKey));
         });
         pendingCount -= out.ops.length;
         syncAgain = true;
@@ -291,9 +388,9 @@ async function syncOnce() {
 // and re-applies any ops queued while the request was in flight.
 async function commitServer(list, maxKey) {
     const out = {};
-    await transact(["records", "outbox"], "readwrite", (t) => {
-        const rs = t.objectStore("records");
-        const ob = t.objectStore("outbox");
+    await transact(["records", "outbox"], "readwrite", (tx) => {
+        const rs = tx.objectStore("records");
+        const ob = tx.objectStore("outbox");
         rs.clear();
         for (const r of list) rs.put(r);
         if (maxKey !== null) ob.delete(IDBKeyRange.upperBound(maxKey));
@@ -333,11 +430,10 @@ function matches(r, query) {
 function render() {
     const query = search.value.trim().toLowerCase();
     const hits = query ? records.filter((r) => matches(r, query)) : records;
-    const parts = [hits.length > MAX_RESULTS
-        ? `${hits.length} matches, showing first ${MAX_RESULTS}`
-        : `${hits.length} matches`];
-    if (pendingCount > 0) parts.push(`${pendingCount} unsynced`);
-    if (offline) parts.push("offline");
+    const parts = [t("matches", { n: hits.length })];
+    if (hits.length > MAX_RESULTS) parts.push(t("showingFirst", { max: MAX_RESULTS }));
+    if (pendingCount > 0) parts.push(t("unsynced", { n: pendingCount }));
+    if (offline) parts.push(t("offline"));
     status.textContent = parts.join(" · ");
     results.replaceChildren(...hits.slice(0, MAX_RESULTS).map(renderItem));
 }
@@ -353,18 +449,18 @@ function renderItem(r) {
     box.type = "checkbox";
     box.checked = r.listened;
     box.addEventListener("change", () => run(() => enqueue({ type: "listened", id: r.id, listened: box.checked })));
-    toggle.append(box, " listened");
+    toggle.append(box, " ", t("listenedShort"));
 
     const edit = document.createElement("button");
     edit.type = "button";
-    edit.textContent = "Edit";
+    edit.textContent = t("edit");
     edit.addEventListener("click", () => openForm(r));
 
     const del = document.createElement("button");
     del.type = "button";
-    del.textContent = "Delete";
+    del.textContent = t("delete");
     del.addEventListener("click", () => {
-        if (confirm(`Delete "${r.band} - ${r.title}"?`)) run(() => enqueue({ type: "delete", id: r.id }));
+        if (confirm(t("confirmDelete", { band: r.band, title: r.title }))) run(() => enqueue({ type: "delete", id: r.id }));
     });
 
     li.append(text, toggle, edit, del);
@@ -393,10 +489,11 @@ function closeForm() {
 }
 
 // Validated here, before queueing: an invalid op would 400 and take the whole batch down with it.
-function textField(name, label) {
+function textField(name) {
     const v = fields[name].value.trim();
     const len = utf8Encoder.encode(v).length;
-    if (len === 0 || len > MAX_STR_LEN) throw new Error(`${label} must be 1-${MAX_STR_LEN} bytes.`);
+    if (len === 0) throw new Error(t("required", { field: t(name) }));
+    if (len > MAX_STR_LEN) throw new Error(t("tooLong", { field: t(name) }));
     return v;
 }
 
@@ -404,12 +501,12 @@ form.addEventListener("submit", (e) => {
     e.preventDefault();
     run(async () => {
         const year = Number(fields.year.value);
-        if (!Number.isInteger(year) || year < -32768 || year > 32767) throw new Error("Year is out of range.");
+        if (!Number.isInteger(year) || year < -32768 || year > 32767) throw new Error(t("yearRange"));
         const record = {
             id: editing ?? crypto.randomUUID(),
-            band: textField("band", "Band"),
-            title: textField("title", "Title"),
-            media: textField("media", "Media"),
+            band: textField("band"),
+            title: textField("title"),
+            media: textField("media"),
             year,
             listened: fields.listened.checked,
         };
@@ -421,6 +518,17 @@ form.addEventListener("submit", (e) => {
 search.addEventListener("input", render);
 $("add").addEventListener("click", () => openForm(null));
 $("cancel").addEventListener("click", closeForm);
+$("lang").addEventListener("click", () => {
+    const next = LANG === "pl" ? "en" : "pl";
+    setLang(next);
+    try {
+        localStorage.setItem(LANG_KEY, next);
+    } catch {
+        // storage blocked: the switch still applies for this session
+    }
+    sortRecords(records);
+    render();
+});
 
 // iOS has no Background Sync, so sync whenever there is a chance the network is back.
 window.addEventListener("online", sync);

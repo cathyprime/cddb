@@ -9,10 +9,16 @@ use axum::{
 use sqlx::PgPool;
 use tokio::signal::unix::{SignalKind, signal};
 
-const INDEX_HTML: &str = include_str!("../web/index.html");
-const STYLE_CSS: &str = include_str!("../web/style.css");
-const SW_JS: &str = include_str!("../web/sw.js");
-const MANIFEST: &str = include_str!("../web/manifest.json");
+const INDEX_HTML: &[u8] = include_bytes!("../web/index.html");
+const STYLE_CSS: &[u8] = include_bytes!("../web/style.css");
+const SW_JS: &[u8] = include_bytes!("../web/sw.js");
+const MANIFEST: &[u8] = include_bytes!("../web/manifest.json");
+
+// Rendered from web/icon.svg by build.rs.
+const ICON_192: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon-192.png"));
+const ICON_512: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon-512.png"));
+const APPLE_TOUCH_ICON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/apple-touch-icon.png"));
+const FAVICON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/favicon.ico"));
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -31,6 +37,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/manifest.json",
             embedded("application/manifest+json", MANIFEST),
         )
+        .route("/icon-192.png", embedded("image/png", ICON_192))
+        .route("/icon-512.png", embedded("image/png", ICON_512))
+        .route(
+            "/apple-touch-icon.png",
+            embedded("image/png", APPLE_TOUCH_ICON),
+        )
+        .route("/favicon.ico", embedded("image/x-icon", FAVICON))
         .route("/api/cds", get(api::list))
         .route("/api/sync", post(api::sync))
         .with_state(pool.clone());
@@ -56,7 +69,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn embedded<S>(content_type: &'static str, body: &'static str) -> MethodRouter<S>
+fn embedded<S>(content_type: &'static str, body: &'static [u8]) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {

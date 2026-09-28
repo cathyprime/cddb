@@ -12,6 +12,5 @@ uuid = "1.26.1"
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 
-# TODO: add `resvg` as a build-dependency and render web/icon.svg into
-# icon-192.png, icon-512.png and apple-touch-icon.png (180, opaque) in build.rs.
-# [build-dependencies]
+[build-dependencies]
+resvg = { version = "0.48.1", default-features = false }

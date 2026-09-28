@@ -1,0 +1,185 @@
+:root {
+    color-scheme: dark;
+    --bg: #1e1e2e;
+    --surface: #2a2a3c;
+    --border: #3b3b52;
+    --text: #e4e4ef;
+    --muted: #9a9ab0;
+    --accent: #7c3aed;
+    --accent-text: #fff;
+    --danger: #dc2626;
+    --radius: 10px;
+    --gap: 0.75rem;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+/* Author `display` rules would otherwise beat the UA's [hidden] { display: none }. */
+[hidden] {
+    display: none !important;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+}
+
+main {
+    max-width: 40rem;
+    margin: 0 auto;
+    /* black-translucent status bar and the notch/home indicator overlap the page. */
+    padding:
+        calc(env(safe-area-inset-top) + var(--gap))
+        calc(env(safe-area-inset-right) + var(--gap))
+        calc(env(safe-area-inset-bottom) + var(--gap))
+        calc(env(safe-area-inset-left) + var(--gap));
+}
+
+/* iOS zooms into any focused input under 16px. */
+input,
+button {
+    font: inherit;
+    color: inherit;
+}
+
+input:not([type="checkbox"]) {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+input:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+button {
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+button:active {
+    filter: brightness(1.2);
+}
+
+/* --- browse --- */
+
+#browse {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--gap);
+}
+
+#add {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+#status {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+#results {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#results li {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+#results li > span {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+}
+
+#results li > label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    color: var(--muted);
+}
+
+#results li > button {
+    background: var(--bg);
+}
+
+#results li > button:last-child {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+/* --- form --- */
+
+#form {
+    display: grid;
+    gap: var(--gap);
+}
+
+#form label {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+#form label input:not([type="checkbox"]) {
+    color: var(--text);
+    font-size: 1rem;
+}
+
+#form label:has(input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    color: var(--text);
+    font-size: 1rem;
+}
+
+#form button[type="submit"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}

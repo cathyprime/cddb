@@ -1,7 +1,7 @@
 // Bump on every frontend change so clients drop the old cache.
 const VERSION = "v1";
 const CACHE = `cddb-${VERSION}`;
-const ASSETS = ["/", "/style.css", "/manifest.json"];
+const ASSETS = ["/", "/style.css", "/app.js", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
     event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));

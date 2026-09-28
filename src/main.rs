@@ -11,6 +11,7 @@ use tokio::signal::unix::{SignalKind, signal};
 
 const INDEX_HTML: &[u8] = include_bytes!("../web/index.html");
 const STYLE_CSS: &[u8] = include_bytes!("../web/style.css");
+const APP_JS: &[u8] = include_bytes!("../web/app.js");
 const SW_JS: &[u8] = include_bytes!("../web/sw.js");
 const MANIFEST: &[u8] = include_bytes!("../web/manifest.json");
 
@@ -32,6 +33,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
         .route("/", embedded("text/html; charset=utf-8", INDEX_HTML))
         .route("/style.css", embedded("text/css; charset=utf-8", STYLE_CSS))
+        .route(
+            "/app.js",
+            embedded("text/javascript; charset=utf-8", APP_JS),
+        )
         .route("/sw.js", embedded("text/javascript; charset=utf-8", SW_JS))
         .route(
             "/manifest.json",

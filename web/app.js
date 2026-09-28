@@ -42,6 +42,15 @@ class Writer {
         this.str(r.title);
         this.str(r.media);
     }
+    op(o) {
+        switch (o.type) {
+            case "add": this.u8(OP_ADD); this.record(o.record); break;
+            case "edit": this.u8(OP_EDIT); this.record(o.record); break;
+            case "delete": this.u8(OP_DELETE); this.uuid(o.id); break;
+            case "listened": this.u8(OP_SET_LISTENED); this.uuid(o.id); this.u8(o.listened ? 1 : 0); break;
+            default: throw new Error(`unknown op type ${o.type}`);
+        }
+    }
     finish() { return new Blob(this.parts); }
 }
 
@@ -78,40 +87,226 @@ function decodeList(buffer) {
     return records;
 }
 
-// --- API ---
 
+// --- Local model ---
+//
+// IndexedDB "records" holds the last server snapshot with pending ops applied on top;
+// "outbox" holds ops not yet acknowledged by the server, in order. Ops are plain objects:
+//   { type: "add" | "edit", record } | { type: "delete", id } | { type: "listened", id, listened }
+
+let db;
 let records = [];
+let pendingCount = 0;
+let offline = false;
 
-async function readList(response) {
-    if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`${response.status} ${text}`.trim());
+const collator = new Intl.Collator(undefined, { sensitivity: "base" });
+
+// Mirrors the server's ORDER BY so the list doesn't reshuffle after a sync.
+function sortRecords(list) {
+    return list.sort((a, b) =>
+        collator.compare(a.band, b.band)
+        || a.year - b.year
+        || collator.compare(a.title, b.title)
+        || collator.compare(a.media, b.media));
+}
+
+// Mirrors the unique index on (lower(band), lower(title), lower(media)).
+const sameAlbum = (a, b) =>
+    a.band.toLowerCase() === b.band.toLowerCase()
+    && a.title.toLowerCase() === b.title.toLowerCase()
+    && a.media.toLowerCase() === b.media.toLowerCase();
+
+// Applies op to list in place with the server's skip rules.
+// Returns the IndexedDB change to persist, or null if the server would skip it too.
+function applyLocal(list, op) {
+    const id = op.record?.id ?? op.id;
+    const i = list.findIndex((r) => r.id === id);
+    switch (op.type) {
+        case "add":
+            if (i !== -1 || list.some((r) => sameAlbum(r, op.record))) return null;
+            list.push({ ...op.record });
+            sortRecords(list);
+            return { put: op.record };
+        case "edit":
+            if (i === -1 || list.some((r) => r.id !== id && sameAlbum(r, op.record))) return null;
+            list[i] = { ...op.record };
+            sortRecords(list);
+            return { put: op.record };
+        case "listened":
+            if (i === -1) return null;
+            list[i] = { ...list[i], listened: op.listened };
+            return { put: list[i] };
+        case "delete":
+            if (i === -1) return null;
+            list.splice(i, 1);
+            return { del: id };
     }
-    return decodeList(await response.arrayBuffer());
+    return null;
 }
 
-async function fetchAll() {
-    records = await readList(await fetch("/api/cds"));
+function persist(store, change) {
+    if (change?.put) store.put(change.put);
+    if (change?.del) store.delete(change.del);
 }
 
-// ops: array of (writer) => void, each writing one tagged op.
-async function sync(ops) {
-    const w = new Writer();
-    w.u8(WIRE_VERSION);
-    w.u32(ops.length);
-    for (const op of ops) op(w);
-    const response = await fetch("/api/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: w.finish(),
+function openDb() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open("cddb", 1);
+        req.onupgradeneeded = () => {
+            req.result.createObjectStore("records", { keyPath: "id" });
+            req.result.createObjectStore("outbox", { autoIncrement: true });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
     });
-    records = await readList(response);
 }
 
-const addOp = (r) => (w) => { w.u8(OP_ADD); w.record(r); };
-const editOp = (r) => (w) => { w.u8(OP_EDIT); w.record(r); };
-const deleteOp = (id) => (w) => { w.u8(OP_DELETE); w.uuid(id); };
-const setListenedOp = (id, listened) => (w) => { w.u8(OP_SET_LISTENED); w.uuid(id); w.u8(listened ? 1 : 0); };
+// Runs fn inside one transaction; resolves with fn's return value once it commits.
+// Requests are chained with callbacks, not awaits: older Safari auto-commits across microtasks.
+function transact(stores, mode, fn) {
+    return new Promise((resolve, reject) => {
+        const t = db.transaction(stores, mode);
+        const result = fn(t);
+        t.oncomplete = () => resolve(result);
+        t.onerror = t.onabort = () => reject(t.error);
+    });
+}
+
+async function loadLocal() {
+    const out = {};
+    await transact(["records", "outbox"], "readonly", (t) => {
+        const r = t.objectStore("records").getAll();
+        r.onsuccess = () => { out.records = r.result; };
+        const c = t.objectStore("outbox").count();
+        c.onsuccess = () => { out.pending = c.result; };
+    });
+    records = sortRecords(out.records);
+    pendingCount = out.pending;
+}
+
+async function enqueue(op) {
+    const next = records.slice();
+    const change = applyLocal(next, op);
+    if (!change) {
+        if (op.type === "add" || op.type === "edit") throw new Error("That album is already in the collection.");
+        return;
+    }
+    await transact(["records", "outbox"], "readwrite", (t) => {
+        persist(t.objectStore("records"), change);
+        t.objectStore("outbox").add(op);
+    });
+    records = next;
+    pendingCount += 1;
+    sync();
+}
+
+// --- Sync ---
+
+const AUTH_RELOAD_KEY = "cddb-auth-reload";
+const RETRY_MS = 30_000;
+let syncing = false;
+let syncAgain = false;
+
+// Coalesces concurrent triggers: at most one request in flight, and one more round afterwards.
+async function sync() {
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    try {
+        do {
+            syncAgain = false;
+            await syncOnce();
+        } while (syncAgain);
+    } catch (e) {
+        console.error("sync failed", e);
+    } finally {
+        syncing = false;
+        render();
+    }
+}
+
+async function syncOnce() {
+    const out = { ops: [], keys: [] };
+    await transact(["outbox"], "readonly", (t) => {
+        const s = t.objectStore("outbox");
+        const v = s.getAll();
+        v.onsuccess = () => { out.ops = v.result; };
+        const k = s.getAllKeys();
+        k.onsuccess = () => { out.keys = k.result; };
+    });
+    const maxKey = out.keys.length ? out.keys[out.keys.length - 1] : null;
+
+    let response;
+    try {
+        // "manual" turns Authelia's 302 into an opaqueredirect instead of silently following it to the login page.
+        const init = { redirect: "manual", cache: "no-store" };
+        if (out.ops.length) {
+            const w = new Writer();
+            w.u8(WIRE_VERSION);
+            w.u32(out.ops.length);
+            for (const op of out.ops) w.op(op);
+            response = await fetch("/api/sync", {
+                ...init,
+                method: "POST",
+                headers: { "Content-Type": "application/octet-stream" },
+                body: w.finish(),
+            });
+        } else {
+            response = await fetch("/api/cds", init);
+        }
+    } catch {
+        offline = true;
+        return;
+    }
+    offline = false;
+
+    if (response.type === "opaqueredirect" || response.status === 401 || response.status === 403) {
+        // Online but logged out: reload so the navigation goes through the login page.
+        // The guard stops a loop if the reload is served from cache (e.g. slow network).
+        const last = Number(sessionStorage.getItem(AUTH_RELOAD_KEY) ?? 0);
+        if (Date.now() - last > 60_000) {
+            sessionStorage.setItem(AUTH_RELOAD_KEY, String(Date.now()));
+            location.reload();
+        }
+        throw new Error("login required");
+    }
+
+    if (response.status === 400) {
+        // The server rolled the whole batch back and will never accept it; drop it and refetch the truth.
+        alert(`Server rejected changes: ${await response.text()}`);
+        await transact(["outbox"], "readwrite", (t) => {
+            t.objectStore("outbox").delete(IDBKeyRange.upperBound(maxKey));
+        });
+        pendingCount -= out.ops.length;
+        syncAgain = true;
+        return;
+    }
+
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const list = decodeList(await response.arrayBuffer());
+    await commitServer(list, maxKey);
+}
+
+// Replaces the snapshot with the server's list, drops the acknowledged ops,
+// and re-applies any ops queued while the request was in flight.
+async function commitServer(list, maxKey) {
+    const out = {};
+    await transact(["records", "outbox"], "readwrite", (t) => {
+        const rs = t.objectStore("records");
+        const ob = t.objectStore("outbox");
+        rs.clear();
+        for (const r of list) rs.put(r);
+        if (maxKey !== null) ob.delete(IDBKeyRange.upperBound(maxKey));
+        const rest = ob.getAll();
+        rest.onsuccess = () => {
+            for (const op of rest.result) persist(rs, applyLocal(list, op));
+            out.pending = rest.result.length;
+        };
+    });
+    records = sortRecords(list);
+    pendingCount = out.pending;
+    sessionStorage.removeItem(AUTH_RELOAD_KEY);
+}
 
 // --- UI ---
 
@@ -138,9 +333,12 @@ function matches(r, query) {
 function render() {
     const query = search.value.trim().toLowerCase();
     const hits = query ? records.filter((r) => matches(r, query)) : records;
-    status.textContent = hits.length > MAX_RESULTS
+    const parts = [hits.length > MAX_RESULTS
         ? `${hits.length} matches, showing first ${MAX_RESULTS}`
-        : `${hits.length} matches`;
+        : `${hits.length} matches`];
+    if (pendingCount > 0) parts.push(`${pendingCount} unsynced`);
+    if (offline) parts.push("offline");
+    status.textContent = parts.join(" · ");
     results.replaceChildren(...hits.slice(0, MAX_RESULTS).map(renderItem));
 }
 
@@ -154,7 +352,7 @@ function renderItem(r) {
     const box = document.createElement("input");
     box.type = "checkbox";
     box.checked = r.listened;
-    box.addEventListener("change", () => run(() => sync([setListenedOp(r.id, box.checked)])));
+    box.addEventListener("change", () => run(() => enqueue({ type: "listened", id: r.id, listened: box.checked })));
     toggle.append(box, " listened");
 
     const edit = document.createElement("button");
@@ -166,7 +364,7 @@ function renderItem(r) {
     del.type = "button";
     del.textContent = "Delete";
     del.addEventListener("click", () => {
-        if (confirm(`Delete "${r.band} - ${r.title}"?`)) run(() => sync([deleteOp(r.id)]));
+        if (confirm(`Delete "${r.band} - ${r.title}"?`)) run(() => enqueue({ type: "delete", id: r.id }));
     });
 
     li.append(text, toggle, edit, del);
@@ -194,19 +392,28 @@ function closeForm() {
     search.focus();
 }
 
+// Validated here, before queueing: an invalid op would 400 and take the whole batch down with it.
+function textField(name, label) {
+    const v = fields[name].value.trim();
+    const len = utf8Encoder.encode(v).length;
+    if (len === 0 || len > MAX_STR_LEN) throw new Error(`${label} must be 1-${MAX_STR_LEN} bytes.`);
+    return v;
+}
+
 form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const r = {
-        id: editing ?? crypto.randomUUID(),
-        band: fields.band.value,
-        title: fields.title.value,
-        media: fields.media.value,
-        year: Number(fields.year.value),
-        listened: fields.listened.checked,
-    };
-    const op = editing ? editOp(r) : addOp(r);
     run(async () => {
-        await sync([op]);
+        const year = Number(fields.year.value);
+        if (!Number.isInteger(year) || year < -32768 || year > 32767) throw new Error("Year is out of range.");
+        const record = {
+            id: editing ?? crypto.randomUUID(),
+            band: textField("band", "Band"),
+            title: textField("title", "Title"),
+            media: textField("media", "Media"),
+            year,
+            listened: fields.listened.checked,
+        };
+        await enqueue({ type: editing ? "edit" : "add", record });
         closeForm();
     });
 });
@@ -215,7 +422,21 @@ search.addEventListener("input", render);
 $("add").addEventListener("click", () => openForm(null));
 $("cancel").addEventListener("click", closeForm);
 
-run(fetchAll);
+// iOS has no Background Sync, so sync whenever there is a chance the network is back.
+window.addEventListener("online", sync);
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") sync();
+});
+// `online` doesn't fire when the device had network but the server was unreachable.
+setInterval(() => { if (pendingCount > 0 || offline) sync(); }, RETRY_MS);
+
+run(async () => {
+    db = await openDb();
+    await loadLocal();
+    render();
+    navigator.storage?.persist?.();
+    await sync();
+});
 
 if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js");
